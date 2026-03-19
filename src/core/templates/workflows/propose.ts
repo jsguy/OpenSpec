@@ -25,14 +25,22 @@ When ready to implement, run /opsx:apply
 
 **Steps**
 
-1. **If no clear input provided, ask what they want to build**
+1. **Understand what to build**
 
-   Use the **AskUserQuestion tool** (open-ended, no preset options) to ask:
-   > "What change do you want to work on? Describe what you want to build or fix."
+   a. If no input is provided, use the **AskUserQuestion tool** (open-ended) to ask:
+      > "What change do you want to work on? Describe what you want to build or fix."
 
-   From their description, derive a kebab-case name (e.g., "add user authentication" → \`add-user-auth\`).
+   b. Once you have a description (from the argument or the question above), check if it contains **sufficient context**: intent plus at least one constraint, scope boundary, or technical detail.
 
-   **IMPORTANT**: Do NOT proceed without understanding what the user wants to build.
+      If context is insufficient, use **AskUserQuestion** to ask:
+      > "What are you trying to accomplish with \`<name>\`? Any constraints or context I should know?"
+
+      Examples of sufficient context: "add dark mode — must work in Safari, no new dependencies"
+      Examples of insufficient context: "add dark mode" (intent only, no constraints)
+
+   From the description, derive a kebab-case name (e.g., "add user authentication" → \`add-user-auth\`).
+
+   **IMPORTANT**: Do NOT proceed to artifact creation without understanding what the user wants to build.
 
 2. **Create the change directory**
    \`\`\`bash
@@ -106,7 +114,7 @@ After completing all artifacts, summarize:
 **Guardrails**
 - Create ALL artifacts needed for implementation (as defined by schema's \`apply.requires\`)
 - Always read dependency artifacts before creating a new one
-- If context is critically unclear, ask the user - but prefer making reasonable decisions to keep momentum
+- If context is critically unclear, use **AskUserQuestion** to ask — do not assume
 - If a change with that name already exists, ask if user wants to continue it or create a new one
 - Verify each artifact file exists after writing before proceeding to next`,
     license: 'MIT',
@@ -136,14 +144,22 @@ When ready to implement, run /opsx:apply
 
 **Steps**
 
-1. **If no input provided, ask what they want to build**
+1. **Understand what to build**
 
-   Use the **AskUserQuestion tool** (open-ended, no preset options) to ask:
-   > "What change do you want to work on? Describe what you want to build or fix."
+   a. If no input is provided, use the **AskUserQuestion tool** (open-ended) to ask:
+      > "What change do you want to work on? Describe what you want to build or fix."
 
-   From their description, derive a kebab-case name (e.g., "add user authentication" → \`add-user-auth\`).
+   b. Once you have a description (from the argument or the question above), check if it contains **sufficient context**: intent plus at least one constraint, scope boundary, or technical detail.
 
-   **IMPORTANT**: Do NOT proceed without understanding what the user wants to build.
+      If context is insufficient, use **AskUserQuestion** to ask:
+      > "What are you trying to accomplish with \`<name>\`? Any constraints or context I should know?"
+
+      Examples of sufficient context: "add dark mode — must work in Safari, no new dependencies"
+      Examples of insufficient context: "add dark mode" (intent only, no constraints)
+
+   From the description, derive a kebab-case name (e.g., "add user authentication" → \`add-user-auth\`).
+
+   **IMPORTANT**: Do NOT proceed to artifact creation without understanding what the user wants to build.
 
 2. **Create the change directory**
    \`\`\`bash
@@ -217,7 +233,7 @@ After completing all artifacts, summarize:
 **Guardrails**
 - Create ALL artifacts needed for implementation (as defined by schema's \`apply.requires\`)
 - Always read dependency artifacts before creating a new one
-- If context is critically unclear, ask the user - but prefer making reasonable decisions to keep momentum
+- If context is critically unclear, use **AskUserQuestion** to ask — do not assume
 - If a change with that name already exists, ask if user wants to continue it or create a new one
 - Verify each artifact file exists after writing before proceeding to next`
   };
