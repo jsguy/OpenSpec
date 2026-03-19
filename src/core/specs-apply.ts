@@ -350,7 +350,6 @@ export async function writeUpdatedSpec(
   await fs.mkdir(targetDir, { recursive: true });
   await fs.writeFile(update.target, rebuilt);
 
-  const specName = path.basename(path.dirname(update.target));
   console.log(`Applying changes to ${path.relative(process.cwd(), update.target)}:`);
   if (counts.added) console.log(`  + ${counts.added} added`);
   if (counts.modified) console.log(`  ~ ${counts.modified} modified`);
