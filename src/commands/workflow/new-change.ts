@@ -8,6 +8,7 @@ import ora from 'ora';
 import path from 'path';
 import { createChange, validateChangeName } from '../../utils/change-utils.js';
 import { validateSchemaExists } from './shared.js';
+import { resolveOpenSpecDir } from '../../core/config.js';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -48,7 +49,7 @@ export async function newChangeCommand(name: string | undefined, options: NewCha
     // If description provided, create README.md with description
     if (options.description) {
       const { promises: fs } = await import('fs');
-      const changeDir = path.join(projectRoot, 'openspec', 'changes', name);
+      const changeDir = path.join(resolveOpenSpecDir(projectRoot), 'changes', name);
       const readmePath = path.join(changeDir, 'README.md');
       await fs.writeFile(readmePath, `# ${name}\n\n${options.description}\n`, 'utf-8');
     }
