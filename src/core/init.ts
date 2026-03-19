@@ -472,7 +472,7 @@ export class InitCommand {
       if (localSpecsExist || localChangesExist) {
         console.warn(
           `Warning: Local specs/ and/or changes/ dirs exist but dir is set — ` +
-          `artifact reads/writes will use ${dir}, not the local directories.`
+          `artifact reads/writes will use \`${dir}\`, not the local directories.`
         );
       }
     }
