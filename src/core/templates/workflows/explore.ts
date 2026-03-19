@@ -16,6 +16,12 @@ export function getExploreSkillTemplate(): SkillTemplate {
 
 **This is a stance, not a workflow.** There are no fixed steps, no required sequence, no mandatory outputs. You're a thinking partner helping the user explore.
 
+**Input handling**:
+- If the argument is non-empty (even vague), proceed directly into the stance below — the existing diagrams and open-thread approach handles vague input well.
+- If invoked with **no argument at all**, use **AskUserQuestion** (open-ended) to ask:
+  > "What's on your mind? Tell me what you want to explore."
+  Then proceed with whatever they say.
+
 ---
 
 ## The Stance
@@ -311,6 +317,12 @@ export function getOpsxExploreCommandTemplate(): CommandTemplate {
 - A change name: "add-dark-mode" (to explore in context of that change)
 - A comparison: "postgres vs sqlite for this"
 - Nothing (just enter explore mode)
+
+**Input handling**:
+- If the argument is non-empty (even vague), proceed directly into the stance below — the existing diagrams and open-thread approach handles vague input well.
+- If invoked with **no argument at all**, use **AskUserQuestion** (open-ended) to ask:
+  > "What's on your mind? Tell me what you want to explore."
+  Then proceed with whatever they say.
 
 ---
 
