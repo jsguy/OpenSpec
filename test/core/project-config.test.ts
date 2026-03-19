@@ -415,6 +415,48 @@ context: |
       });
     });
 
+    describe('dir field', () => {
+      it('should parse config with dir field only (schema optional when dir present)', () => {
+        const configDir = path.join(tempDir, 'openspec');
+        fs.mkdirSync(configDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(configDir, 'config.yaml'),
+          `dir: /path/to/external/openspec\n`
+        );
+
+        const config = readProjectConfig(tempDir);
+        expect(config).toEqual({ dir: '/path/to/external/openspec' });
+        expect(consoleWarnSpy).not.toHaveBeenCalled();
+      });
+
+      it('should parse config with both dir and schema', () => {
+        const configDir = path.join(tempDir, 'openspec');
+        fs.mkdirSync(configDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(configDir, 'config.yaml'),
+          `schema: spec-driven\ndir: /path/to/external/openspec\n`
+        );
+
+        const config = readProjectConfig(tempDir);
+        expect(config?.dir).toBe('/path/to/external/openspec');
+        expect(config?.schema).toBe('spec-driven');
+      });
+
+      it('should warn on invalid dir field (non-string)', () => {
+        const configDir = path.join(tempDir, 'openspec');
+        fs.mkdirSync(configDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(configDir, 'config.yaml'),
+          `dir: 123\n`
+        );
+
+        readProjectConfig(tempDir);
+        expect(consoleWarnSpy).toHaveBeenCalledWith(
+          expect.stringContaining("'dir' field")
+        );
+      });
+    });
+
     describe('multi-line and special characters', () => {
       it('should preserve multi-line context', () => {
         const configDir = path.join(tempDir, 'openspec');

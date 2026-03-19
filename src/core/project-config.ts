@@ -17,11 +17,19 @@ import { z } from 'zod';
  * - Consistent with other OpenSpec schemas
  */
 export const ProjectConfigSchema = z.object({
-  // Required: which schema to use (e.g., "spec-driven", or project-local schema name)
+  // Optional: which schema to use (e.g., "spec-driven", or project-local schema name)
   schema: z
     .string()
     .min(1)
+    .optional()
     .describe('The workflow schema to use (e.g., "spec-driven")'),
+
+  // Optional: path to external OpenSpec artifact directory (absolute or relative to project root)
+  dir: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('Path to external OpenSpec artifact directory (absolute or relative to project root)'),
 
   // Optional: project context (injected into all artifact instructions)
   // Max size: 50KB (enforced during parsing)
@@ -149,6 +157,17 @@ export function readProjectConfig(projectRoot: string): ProjectConfig | null {
         }
       } else {
         console.warn(`Invalid 'rules' field in config (must be object)`);
+      }
+    }
+
+    // Parse dir field using Zod
+    if (raw.dir !== undefined) {
+      const dirField = z.string().min(1);
+      const dirResult = dirField.safeParse(raw.dir);
+      if (dirResult.success) {
+        config.dir = dirResult.data;
+      } else {
+        console.warn(`Invalid 'dir' field in config (must be non-empty string)`);
       }
     }
 

@@ -1,3 +1,7 @@
+import * as path from 'node:path';
+import { readProjectConfig } from './project-config.js';
+import { getGlobalConfig } from './global-config.js';
+
 export const OPENSPEC_DIR_NAME = 'openspec';
 
 export const OPENSPEC_MARKERS = {
@@ -44,3 +48,35 @@ export const AI_TOOLS: AIToolOption[] = [
   { name: 'Windsurf', value: 'windsurf', available: true, successLabel: 'Windsurf', skillsDir: '.windsurf' },
   { name: 'AGENTS.md (works with Amp, VS Code, …)', value: 'agents', available: false, successLabel: 'your AGENTS.md-compatible assistant' }
 ];
+
+/**
+ * Resolves the OpenSpec artifact directory for a given project root.
+ *
+ * Resolution order:
+ * 1. openspec/config.yaml `dir` field (project-level)
+ * 2. Global config `dir` field (~/.config/openspec/config.json)
+ * 3. Default: <cwd>/openspec/
+ *
+ * Project dir: absolute or relative (resolved against cwd).
+ * Global dir: absolute only — relative global paths are rejected with a warning.
+ * Resolution is NOT recursive.
+ */
+export function resolveOpenSpecDir(cwd: string): string {
+  const projectConfig = readProjectConfig(cwd);
+  if (projectConfig?.dir) {
+    return path.resolve(cwd, projectConfig.dir);
+  }
+
+  const globalConfig = getGlobalConfig();
+  if (globalConfig.dir) {
+    if (!path.isAbsolute(globalConfig.dir)) {
+      console.warn(
+        `Global config 'dir' must be an absolute path (got: "${globalConfig.dir}"). Ignoring.`
+      );
+    } else {
+      return globalConfig.dir;
+    }
+  }
+
+  return path.join(cwd, OPENSPEC_DIR_NAME);
+}

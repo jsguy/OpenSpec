@@ -329,4 +329,25 @@ describe('global-config', () => {
       expect(loadedConfig.featureFlags).toEqual(originalConfig.featureFlags);
     });
   });
+
+  describe('dir field', () => {
+    it('should read dir from global config', () => {
+      process.env.XDG_CONFIG_HOME = tempDir;
+      const configDir = path.join(tempDir, 'openspec');
+      fs.mkdirSync(configDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(configDir, 'config.json'),
+        JSON.stringify({ dir: '/path/to/external/openspec' })
+      );
+
+      const config = getGlobalConfig();
+      expect(config.dir).toBe('/path/to/external/openspec');
+    });
+
+    it('should return undefined dir when not set', () => {
+      process.env.XDG_CONFIG_HOME = tempDir;
+      const config = getGlobalConfig();
+      expect(config.dir).toBeUndefined();
+    });
+  });
 });

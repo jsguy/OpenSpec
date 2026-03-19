@@ -17,6 +17,7 @@ export interface GlobalConfig {
   profile?: Profile;
   delivery?: Delivery;
   workflows?: string[];
+  dir?: string; // External artifact directory path
 }
 
 const DEFAULT_CONFIG: GlobalConfig = {
