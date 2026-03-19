@@ -26,6 +26,8 @@ import {
   getOpsxVerifyCommandTemplate,
   getSyncSpecsSkillTemplate,
   getVerifyChangeSkillTemplate,
+  getOpsxSpecsCommandTemplate,
+  getOpsxSpecsSkillTemplate,
 } from '../../../src/core/templates/skill-templates.js';
 import { generateSkillContent } from '../../../src/core/shared/skill-generation.js';
 
@@ -53,6 +55,8 @@ const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
   getOpsxProposeSkillTemplate: '2612fab3b37a2e67213442527cd1894b7e43b88585657600250daf6c498fcdea',
   getOpsxProposeCommandTemplate: 'f9d230cfc2bc053edced92f901cf6d2d65caebf18f1cc0b24104efae4ffac3f4',
   getFeedbackSkillTemplate: 'd7d83c5f7fc2b92fe8f4588a5bf2d9cb315e4c73ec19bcd5ef28270906319a0d',
+  getOpsxSpecsCommandTemplate: 'e2abc9091be631aa31509ea66620ecabbcf75c713acaa8f831709ace0fe9c82e',
+  getOpsxSpecsSkillTemplate: 'bc09ccb9455f052313797691625e7fa5a967aff35b48c921d0c82bf7fd1d8b00',
 };
 
 const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
@@ -67,6 +71,7 @@ const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
   'openspec-verify-change': '30d07c6f7051965f624f5964db51844ec17c7dfd05f0da95281fe0ca73616326',
   'openspec-onboard': 'dbce376cf895f3fe4f63b4bce66d258c35b7b8884ac746670e5e35fabcefd255',
   'openspec-propose': 'e677916ef42f61a31dec62e06591e15a6279c5d99d97ab0283e3795bae89e327',
+  'openspec-specs': '8002ea223ab5610542d39973d719d279b0287d512bf9704d1630bc87cecea55c',
 };
 
 function stableStringify(value: unknown): string {
@@ -115,6 +120,8 @@ describe('skill templates split parity', () => {
       getOpsxProposeSkillTemplate,
       getOpsxProposeCommandTemplate,
       getFeedbackSkillTemplate,
+      getOpsxSpecsCommandTemplate,
+      getOpsxSpecsSkillTemplate,
     };
 
     const actualHashes = Object.fromEntries(
@@ -139,6 +146,7 @@ describe('skill templates split parity', () => {
       ['openspec-verify-change', getVerifyChangeSkillTemplate],
       ['openspec-onboard', getOnboardSkillTemplate],
       ['openspec-propose', getOpsxProposeSkillTemplate],
+      ['openspec-specs', getOpsxSpecsSkillTemplate],
     ];
 
     const actualHashes = Object.fromEntries(
