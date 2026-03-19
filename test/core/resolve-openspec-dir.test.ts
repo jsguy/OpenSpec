@@ -94,6 +94,9 @@ describe('resolveOpenSpecDir', () => {
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const result = resolveOpenSpecDir(tempDir);
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('../relative-path/openspec')
+    );
     warnSpy.mockRestore();
 
     expect(result).toBe(path.join(tempDir, 'openspec'));
