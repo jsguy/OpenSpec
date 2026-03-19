@@ -1,8 +1,6 @@
-import { promises as fs } from 'fs';
+import { promises as fs, readFileSync } from 'fs';
 import path from 'path';
 import { getTaskProgressForChange, formatTaskStatus } from '../utils/task-progress.js';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { MarkdownParser } from './parsers/markdown-parser.js';
 import { resolveOpenSpecDir } from './config.js';
 
@@ -171,7 +169,7 @@ export class ListCommand {
     type SpecInfo = { id: string; requirementCount: number };
     const specs: SpecInfo[] = [];
     for (const id of specDirs) {
-      const specPath = join(specsDir, id, 'spec.md');
+      const specPath = path.join(specsDir, id, 'spec.md');
       try {
         const content = readFileSync(specPath, 'utf-8');
         const parser = new MarkdownParser(content);
