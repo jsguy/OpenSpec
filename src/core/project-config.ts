@@ -161,14 +161,12 @@ export function readProjectConfig(projectRoot: string): ProjectConfig | null {
     }
 
     // Parse dir field using Zod
-    if (raw.dir !== undefined) {
-      const dirField = z.string().min(1);
-      const dirResult = dirField.safeParse(raw.dir);
-      if (dirResult.success) {
-        config.dir = dirResult.data;
-      } else {
-        console.warn(`Invalid 'dir' field in config (must be non-empty string)`);
-      }
+    const dirField = z.string().min(1);
+    const dirResult = dirField.safeParse(raw.dir);
+    if (dirResult.success) {
+      config.dir = dirResult.data;
+    } else if (raw.dir !== undefined) {
+      console.warn(`Invalid 'dir' field in config (must be non-empty string)`);
     }
 
     // Return partial config even if some fields failed
