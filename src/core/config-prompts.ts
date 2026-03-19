@@ -11,6 +11,11 @@ export function serializeConfig(config: Partial<ProjectConfig>): string {
 
   // Schema (required)
   lines.push(`schema: ${config.schema}`);
+
+  // Dir (optional external artifact directory)
+  if (config.dir) {
+    lines.push(`dir: ${config.dir}`);
+  }
   lines.push('');
 
   // Context section with comments

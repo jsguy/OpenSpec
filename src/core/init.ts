@@ -16,6 +16,7 @@ import {
   AI_TOOLS,
   OPENSPEC_DIR_NAME,
   AIToolOption,
+  resolveOpenSpecDir,
 } from './config.js';
 import { PALETTE } from './styles/palette.js';
 import { isInteractive } from '../utils/interactive.js';
@@ -83,6 +84,7 @@ type InitCommandOptions = {
   force?: boolean;
   interactive?: boolean;
   profile?: string;
+  dir?: string;
 };
 
 // -----------------------------------------------------------------------------
@@ -94,18 +96,20 @@ export class InitCommand {
   private readonly force: boolean;
   private readonly interactiveOption?: boolean;
   private readonly profileOverride?: string;
+  private readonly dirOption?: string;
 
   constructor(options: InitCommandOptions = {}) {
     this.toolsArg = options.tools;
     this.force = options.force ?? false;
     this.interactiveOption = options.interactive;
     this.profileOverride = options.profile;
+    this.dirOption = options.dir;
   }
 
   async execute(targetPath: string): Promise<void> {
     const projectPath = path.resolve(targetPath);
-    const openspecDir = OPENSPEC_DIR_NAME;
-    const openspecPath = path.join(projectPath, openspecDir);
+    const dirOption = this.dirOption;
+    const openspecPath = resolveOpenSpecDir(projectPath);
 
     // Validation happens silently in the background
     const extendMode = await this.validate(projectPath, openspecPath);
@@ -142,13 +146,13 @@ export class InitCommand {
     const validatedTools = this.validateTools(selectedToolIds, toolStates);
 
     // Create directory structure and config
-    await this.createDirectoryStructure(openspecPath, extendMode);
+    await this.createDirectoryStructure(openspecPath, extendMode, dirOption);
 
     // Generate skills and commands for each tool
     const results = await this.generateSkillsAndCommands(projectPath, validatedTools);
 
     // Create config.yaml if needed
-    const configStatus = await this.createConfig(openspecPath, extendMode);
+    const configStatus = await this.createConfig(openspecPath, extendMode, dirOption);
 
     // Display success message
     this.displaySuccessMessage(projectPath, validatedTools, results, configStatus);
@@ -452,39 +456,34 @@ export class InitCommand {
   // DIRECTORY STRUCTURE
   // ═══════════════════════════════════════════════════════════
 
-  private async createDirectoryStructure(openspecPath: string, extendMode: boolean): Promise<void> {
-    if (extendMode) {
-      // In extend mode, just ensure directories exist without spinner
-      const directories = [
-        openspecPath,
-        path.join(openspecPath, 'specs'),
-        path.join(openspecPath, 'changes'),
-        path.join(openspecPath, 'changes', 'archive'),
-      ];
+  private async createDirectoryStructure(openspecPath: string, extendMode: boolean, dir?: string): Promise<void> {
+    // Always create openspecPath (the config holder)
+    await FileSystemUtils.createDirectory(openspecPath);
 
-      for (const dir of directories) {
-        await FileSystemUtils.createDirectory(dir);
+    if (!dir) {
+      // Local storage: create subdirs
+      await FileSystemUtils.createDirectory(path.join(openspecPath, 'specs'));
+      await FileSystemUtils.createDirectory(path.join(openspecPath, 'changes'));
+      await FileSystemUtils.createDirectory(path.join(openspecPath, 'changes', 'archive'));
+    } else {
+      // When dir is set, warn if local subdirs already exist
+      const localSpecsExist = fs.existsSync(path.join(openspecPath, 'specs'));
+      const localChangesExist = fs.existsSync(path.join(openspecPath, 'changes'));
+      if (localSpecsExist || localChangesExist) {
+        console.warn(
+          `Warning: Local specs/ and/or changes/ dirs exist but dir is set — ` +
+          `artifact reads/writes will use ${dir}, not the local directories.`
+        );
       }
-      return;
     }
 
-    const spinner = this.startSpinner('Creating OpenSpec structure...');
-
-    const directories = [
-      openspecPath,
-      path.join(openspecPath, 'specs'),
-      path.join(openspecPath, 'changes'),
-      path.join(openspecPath, 'changes', 'archive'),
-    ];
-
-    for (const dir of directories) {
-      await FileSystemUtils.createDirectory(dir);
+    if (!extendMode) {
+      const spinner = this.startSpinner('Creating OpenSpec structure...');
+      spinner.stopAndPersist({
+        symbol: PALETTE.white('▌'),
+        text: PALETTE.white('OpenSpec structure created'),
+      });
     }
-
-    spinner.stopAndPersist({
-      symbol: PALETTE.white('▌'),
-      text: PALETTE.white('OpenSpec structure created'),
-    });
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -595,7 +594,7 @@ export class InitCommand {
   // CONFIG FILE
   // ═══════════════════════════════════════════════════════════
 
-  private async createConfig(openspecPath: string, extendMode: boolean): Promise<'created' | 'exists' | 'skipped'> {
+  private async createConfig(openspecPath: string, extendMode: boolean, dir?: string): Promise<'created' | 'exists' | 'skipped'> {
     const configPath = path.join(openspecPath, 'config.yaml');
     const configYmlPath = path.join(openspecPath, 'config.yml');
     const configYamlExists = fs.existsSync(configPath);
@@ -603,6 +602,17 @@ export class InitCommand {
 
     if (configYamlExists || configYmlExists) {
       return 'exists';
+    }
+
+    // If --dir is provided, always write config.yaml with dir field
+    if (dir) {
+      try {
+        const yamlContent = serializeConfig({ schema: DEFAULT_SCHEMA, dir });
+        await FileSystemUtils.writeFile(configPath, yamlContent);
+        return 'created';
+      } catch {
+        return 'skipped';
+      }
     }
 
     // In non-interactive mode without --force, skip config creation

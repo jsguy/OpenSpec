@@ -96,7 +96,8 @@ program
   .option('--tools <tools>', toolsOptionDescription)
   .option('--force', 'Auto-cleanup legacy files without prompting')
   .option('--profile <profile>', 'Override global config profile (core or custom)')
-  .action(async (targetPath = '.', options?: { tools?: string; force?: boolean; profile?: string }) => {
+  .option('--dir <path>', 'External path for artifact storage (specs/, changes/)')
+  .action(async (targetPath = '.', options?: { tools?: string; force?: boolean; profile?: string; dir?: string }) => {
     try {
       // Validate that the path is a valid directory
       const resolvedPath = path.resolve(targetPath);
@@ -122,6 +123,7 @@ program
         tools: options?.tools,
         force: options?.force,
         profile: options?.profile,
+        dir: options?.dir,
       });
       await initCommand.execute(targetPath);
     } catch (error) {
