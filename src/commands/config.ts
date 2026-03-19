@@ -87,6 +87,10 @@ const WORKFLOW_PROMPT_META: Record<string, WorkflowPromptMeta> = {
     name: 'Onboard',
     description: 'Guided onboarding flow for OpenSpec',
   },
+  specs: {
+    name: 'List changes',
+    description: 'Show in-progress changes and pick one to focus on',
+  },
 };
 
 function isPromptCancellationError(error: unknown): boolean {
@@ -300,15 +304,21 @@ export function registerConfigCommand(program: Command): void {
       // Handle 'dir' key specially — writes to project config.yaml or global config
       if (key === 'dir') {
         const configYamlPath = path.join(process.cwd(), 'openspec', 'config.yaml');
-        const useProject = options.project || (!options.global && fs.existsSync(configYamlPath));
+        const configYmlPath = path.join(process.cwd(), 'openspec', 'config.yml');
+        // Determine actual path — prefer .yaml, fall back to .yml if it exists
+        const actualConfigPath = fs.existsSync(configYamlPath)
+          ? configYamlPath
+          : (fs.existsSync(configYmlPath) ? configYmlPath : configYamlPath);
+        const useProject = options.project ||
+          (!options.global && (fs.existsSync(configYamlPath) || fs.existsSync(configYmlPath)));
 
         if (useProject) {
           // Ensure the openspec/ directory exists before reading/writing
           fs.mkdirSync(path.join(process.cwd(), 'openspec'), { recursive: true });
-          // Read existing config.yaml, update dir field, write back
+          // Read existing config file, update dir field, write back
           let existingContent = '';
-          if (fs.existsSync(configYamlPath)) {
-            existingContent = fs.readFileSync(configYamlPath, 'utf-8');
+          if (fs.existsSync(actualConfigPath)) {
+            existingContent = fs.readFileSync(actualConfigPath, 'utf-8');
           }
 
           // Parse and update dir field
@@ -327,8 +337,9 @@ export function registerConfigCommand(program: Command): void {
             }
           }
 
-          fs.writeFileSync(configYamlPath, stringifyYaml(ordered));
-          console.log(`Set dir = "${value}" in openspec/config.yaml`);
+          fs.writeFileSync(actualConfigPath, stringifyYaml(ordered));
+          const configFileName = path.basename(actualConfigPath);
+          console.log(`Set dir = "${value}" in openspec/${configFileName}`);
         } else {
           // Update global config JSON
           const globalConfig = getGlobalConfig() as Record<string, unknown>;

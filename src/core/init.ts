@@ -476,6 +476,8 @@ export class InitCommand {
           `artifact reads/writes will use \`${dir}\`, not the local directories.`
         );
       }
+      await FileSystemUtils.createDirectory(dir);
+      console.log(`Created external artifact dir at ${dir}`);
     }
 
     if (!extendMode) {
