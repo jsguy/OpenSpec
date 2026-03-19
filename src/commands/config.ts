@@ -303,6 +303,8 @@ export function registerConfigCommand(program: Command): void {
         const useProject = options.project || (!options.global && fs.existsSync(configYamlPath));
 
         if (useProject) {
+          // Ensure the openspec/ directory exists before reading/writing
+          fs.mkdirSync(path.join(process.cwd(), 'openspec'), { recursive: true });
           // Read existing config.yaml, update dir field, write back
           let existingContent = '';
           if (fs.existsSync(configYamlPath)) {

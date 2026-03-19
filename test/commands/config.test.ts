@@ -358,7 +358,7 @@ describe('config set dir', () => {
     await program.parseAsync(['config', 'set', 'dir', '/absolute/path/to/external/openspec'], { from: 'user' });
 
     const content = fs.readFileSync(path.join(openspecDir, 'config.yaml'), 'utf-8');
-    expect(content).toContain('dir:');
+    expect(content).toContain('dir: /absolute/path/to/external/openspec');
   });
 
   it('defaults to --global when no openspec/config.yaml exists', async () => {
