@@ -193,23 +193,35 @@ const WORKFLOW_TO_SKILL_DIR: Record<string, string> = {
 };
 ```
 
-- [ ] **Step 4: Wire the template into `getSkillTemplates` and `getCommandContents`**
+- [ ] **Step 4: Wire the template into `src/core/shared/skill-generation.ts`**
 
-In `src/core/shared/skill-generation.ts` (or wherever `getSkillTemplates` is defined — check `src/core/shared/index.ts`), import and add the new template functions. Follow the exact same pattern as the existing entries (e.g., how `getOpsxProposeSkillTemplate` was added).
+This is the critical step that makes `openspec update` actually install the command and skill. The barrel export in `skill-templates.ts` (Step 1) is just re-exporting; `skill-generation.ts` has hardcoded `all` arrays that must be extended.
 
-- [ ] **Step 5: Run full test suite**
+**Add to imports** at the top of `src/core/shared/skill-generation.ts`:
+```typescript
+import {
+  // ... existing imports ...
+  getOpsxSpecsSkillTemplate,
+  getOpsxSpecsCommandTemplate,
+} from '../templates/skill-templates.js';
+```
+
+**Add to `getSkillTemplates` `all` array** (after the `propose` entry):
+```typescript
+{ template: getOpsxSpecsSkillTemplate(), dirName: 'openspec-specs', workflowId: 'specs' },
+```
+
+**Add to `getCommandTemplates` `all` array** (after the `propose` entry):
+```typescript
+{ template: getOpsxSpecsCommandTemplate(), id: 'specs' },
+```
+
+- [ ] **Step 5: Run full test suite — expect specific failures only**
 
 ```bash
 pnpm test
 ```
-Expected: some tests FAIL — profiles test expects `ALL_WORKFLOWS` not to include `'specs'`, and parity test hashes will be stale. Fix these in the next task.
-
-- [ ] **Step 6: Commit**
-
-```bash
-git add src/core/templates/skill-templates.ts src/core/profiles.ts src/core/init.ts src/core/shared/
-git commit -m "feat: wire /opsx:specs into template registry, profiles, and init"
-```
+Expected: FAIL on parity test (hashes stale) and profiles test (ALL_WORKFLOWS length mismatch). **Do NOT commit yet.** Fix these failures in Task 3 before committing.
 
 ---
 
@@ -282,12 +294,16 @@ pnpm test
 ```
 Expected: all PASS
 
-- [ ] **Step 8: Commit**
+- [ ] **Step 8: Commit Task 2 + Task 3 together**
+
+The wiring and test updates must be committed together (tests were failing after Task 2 Step 5):
 
 ```bash
-git add test/core/templates/skill-templates-parity.test.ts test/core/profiles.test.ts
-git commit -m "test: update parity hashes and profiles test for /opsx:specs"
+git add src/core/templates/skill-templates.ts src/core/profiles.ts src/core/init.ts src/core/shared/skill-generation.ts test/core/templates/skill-templates-parity.test.ts test/core/profiles.test.ts
+git commit -m "feat: wire /opsx:specs into template registry, profiles, and init"
 ```
+
+**Note on `CORE_WORKFLOWS`:** `specs` is intentionally NOT added to `CORE_WORKFLOWS` (which drives the `core` profile: `['propose', 'explore', 'apply', 'archive']`). The specs command is a navigation aid for power users who have multiple changes in progress — it is not part of the streamlined new-user experience. Users who want it can enable it via the `custom` profile.
 
 ---
 

@@ -29,7 +29,7 @@
 | Modify | `src/commands/workflow/instructions.ts` | Replace hardcoded path at line 314 |
 | Modify | `src/commands/workflow/shared.ts` | Replace 2 hardcoded paths (lines 94, 131) |
 | Modify | `src/commands/workflow/new-change.ts` | Replace hardcoded path at line 51 |
-| Modify | `src/commands/schema.ts` | Replace hardcoded config path at line 871 |
+| **Skip** | `src/commands/schema.ts` line 871 | Config path — always reads from project-local `openspec/config.yaml`, not artifact storage. Do NOT migrate. |
 | Modify | `src/core/legacy-cleanup.ts` | Replace 3 hardcoded paths (lines 277, 281, 413) |
 | Modify | `src/core/init.ts` | Add `--dir` flag; skip creating local `specs/`/`changes/` when `dir` is set; warn when re-init with existing dirs; replace `OPENSPEC_DIR_NAME` usages |
 | Modify | `src/core/update.ts` | Replace `OPENSPEC_DIR_NAME` usage at line 84 |
@@ -37,6 +37,12 @@
 | Modify | `test/core/project-config.test.ts` | Add tests for `dir` field parsing |
 | Modify | `test/core/global-config.test.ts` | Add tests for `dir` field |
 | Create | `test/core/resolve-openspec-dir.test.ts` | Unit tests for `resolveOpenSpecDir()` |
+
+---
+
+## Task ordering note
+
+**Task 1 and Task 2 are interdependent.** `resolveOpenSpecDir` in Task 1 accesses `projectConfig?.dir`, but `dir` is not on `ProjectConfig` until Task 2. The code will not compile until both tasks are complete. Implement them in order (Task 1 first, then Task 2) in the same session **before committing Task 1**. The commit for Task 1 should only be made after Task 2 passes its tests and the full suite is green.
 
 ---
 
@@ -125,7 +131,7 @@ describe('resolveOpenSpecDir', () => {
     expect(result).toBe(projectExternalDir);
   });
 
-  it('resolves relative dir paths against cwd', () => {
+  it('resolves relative dir paths in project config against cwd', () => {
     const openspecDir = path.join(tempDir, 'openspec');
     fs.mkdirSync(openspecDir, { recursive: true });
     fs.writeFileSync(
@@ -135,6 +141,22 @@ describe('resolveOpenSpecDir', () => {
 
     const result = resolveOpenSpecDir(tempDir);
     expect(result).toBe(path.resolve(tempDir, '../sibling-repo/openspec'));
+  });
+
+  it('global config dir must be absolute — relative global dir logs warning and falls back to default', () => {
+    const globalConfigDir = path.join(tempDir, 'xdg-config', 'openspec');
+    fs.mkdirSync(globalConfigDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(globalConfigDir, 'config.json'),
+      JSON.stringify({ dir: '../relative-path/openspec' }) // relative — invalid in global config
+    );
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const result = resolveOpenSpecDir(tempDir);
+    warnSpy.mockRestore();
+
+    // Falls back to default because global relative paths are not supported
+    expect(result).toBe(path.join(tempDir, 'openspec'));
   });
 });
 ```
@@ -168,16 +190,26 @@ import { getGlobalConfig } from './global-config.js';
  * never from the resolved dir's own config.
  */
 export function resolveOpenSpecDir(cwd: string): string {
+  // 1. Project config: supports absolute or relative paths (resolved against cwd)
   const projectConfig = readProjectConfig(cwd);
   if (projectConfig?.dir) {
     return path.resolve(cwd, projectConfig.dir);
   }
 
+  // 2. Global config: absolute paths only — a global dir has no meaningful relation
+  //    to whichever project is calling this function, so relative paths are rejected.
   const globalConfig = getGlobalConfig();
   if (globalConfig.dir) {
-    return path.resolve(cwd, globalConfig.dir);
+    if (!path.isAbsolute(globalConfig.dir)) {
+      console.warn(
+        `Global config 'dir' must be an absolute path (got: "${globalConfig.dir}"). Ignoring.`
+      );
+    } else {
+      return globalConfig.dir;
+    }
   }
 
+  // 3. Default
   return path.join(cwd, OPENSPEC_DIR_NAME);
 }
 ```
@@ -562,18 +594,9 @@ const changeDir = path.join(openspecDir, 'changes', id);
 const file = path.join(openspecDir, 'specs', id, 'spec.md');
 ```
 
-- [ ] **Step 3: Migrate `src/commands/schema.ts` line 871**
+- [ ] **Step 3: Skip `src/commands/schema.ts` line 871**
 
-```typescript
-import { resolveOpenSpecDir } from '../core/config.js';
-
-// Replace:
-//   const configPath = path.join(projectRoot, 'openspec', 'config.yaml');
-// With:
-const configPath = path.join(resolveOpenSpecDir(projectRoot), 'config.yaml');
-```
-
-Note: this is reading the config *within* the resolved openspec dir — for schema validation, the schema file lives inside wherever the artifacts are stored.
+**Do NOT migrate this path.** Line 871 reads `openspec/config.yaml` from the project root — this is the project-local config file that tells `resolveOpenSpecDir` where artifacts live. It must always be read from `path.join(projectRoot, 'openspec', 'config.yaml')`. Migrating it to use `resolveOpenSpecDir` would be circular (and would look for `config.yaml` inside the external artifact dir, which is the wrong location). Same exemption applies as the `config.yaml` reads in `init.ts`.
 
 - [ ] **Step 4: Migrate `src/commands/workflow/instructions.ts` line 314**
 
@@ -742,31 +765,78 @@ git commit -m "feat: add --dir flag to openspec init; migrate init/update/config
 
 - [ ] **Step 1: Write failing tests**
 
-In `test/commands/config.test.ts`, add tests for `config set dir`:
+Study `test/commands/config.test.ts` to understand how the existing `config set` tests are structured (they use `spawn` or `execSync` to run the CLI, or they call command handlers directly). Follow the same pattern.
 
 ```typescript
 describe('config set dir', () => {
+  let tempProjectDir: string;
+  let originalEnv: NodeJS.ProcessEnv;
+  let originalCwd: string;
+
+  beforeEach(() => {
+    tempProjectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openspec-config-dir-test-'));
+    originalEnv = { ...process.env };
+    originalCwd = process.cwd();
+    process.env.XDG_CONFIG_HOME = path.join(tempProjectDir, 'xdg-config');
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+    process.chdir(originalCwd);
+    fs.rmSync(tempProjectDir, { recursive: true, force: true });
+  });
+
   it('writes dir to global config when --global flag is used', async () => {
-    // set XDG_CONFIG_HOME to tempDir
-    // run: openspec config set dir /some/path --global
-    // verify global config JSON contains dir: '/some/path'
+    process.chdir(tempProjectDir);
+    // Invoke the config set dir command (follow existing test pattern for how commands are invoked)
+    await runConfigSetDir('/absolute/path/to/external/openspec', { global: true });
+
+    const globalConfigDir = path.join(tempProjectDir, 'xdg-config', 'openspec');
+    const globalConfig = JSON.parse(
+      fs.readFileSync(path.join(globalConfigDir, 'config.json'), 'utf-8')
+    );
+    expect(globalConfig.dir).toBe('/absolute/path/to/external/openspec');
   });
 
   it('writes dir to openspec/config.yaml when --project flag is used', async () => {
-    // create openspec/config.yaml in tempDir
-    // run: openspec config set dir /some/path --project
-    // verify openspec/config.yaml contains dir: /some/path
+    const openspecDir = path.join(tempProjectDir, 'openspec');
+    fs.mkdirSync(openspecDir, { recursive: true });
+    fs.writeFileSync(path.join(openspecDir, 'config.yaml'), 'schema: spec-driven\n');
+    process.chdir(tempProjectDir);
+
+    await runConfigSetDir('/absolute/path/to/external/openspec', { project: true });
+
+    const configContent = fs.readFileSync(path.join(openspecDir, 'config.yaml'), 'utf-8');
+    expect(configContent).toContain('dir: /absolute/path/to/external/openspec');
   });
 
   it('defaults to --project when openspec/config.yaml exists', async () => {
-    // same as above but no explicit flag
+    const openspecDir = path.join(tempProjectDir, 'openspec');
+    fs.mkdirSync(openspecDir, { recursive: true });
+    fs.writeFileSync(path.join(openspecDir, 'config.yaml'), 'schema: spec-driven\n');
+    process.chdir(tempProjectDir);
+
+    await runConfigSetDir('/absolute/path/to/external/openspec', {});
+
+    const configContent = fs.readFileSync(path.join(openspecDir, 'config.yaml'), 'utf-8');
+    expect(configContent).toContain('dir:');
   });
 
   it('defaults to --global when no openspec/config.yaml exists', async () => {
-    // run from dir without openspec/
-    // verify global config is updated
+    process.chdir(tempProjectDir);
+
+    await runConfigSetDir('/absolute/path/to/external/openspec', {});
+
+    const globalConfigDir = path.join(tempProjectDir, 'xdg-config', 'openspec');
+    const globalConfig = JSON.parse(
+      fs.readFileSync(path.join(globalConfigDir, 'config.json'), 'utf-8')
+    );
+    expect(globalConfig.dir).toBe('/absolute/path/to/external/openspec');
   });
 });
+```
+
+Replace `runConfigSetDir` with whatever invocation pattern the existing `config.test.ts` uses (direct function call, CLI spawn, etc.).
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
