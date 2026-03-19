@@ -15,6 +15,7 @@ import {
   type RequirementBlock,
 } from './parsers/requirement-blocks.js';
 import { Validator } from './validation/validator.js';
+import { resolveOpenSpecDir } from './config.js';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -382,8 +383,9 @@ export async function applySpecs(
     silent?: boolean;
   } = {}
 ): Promise<SpecsApplyOutput> {
-  const changeDir = path.join(projectRoot, 'openspec', 'changes', changeName);
-  const mainSpecsDir = path.join(projectRoot, 'openspec', 'specs');
+  const openspecDir = resolveOpenSpecDir(projectRoot);
+  const changeDir = path.join(openspecDir, 'changes', changeName);
+  const mainSpecsDir = path.join(openspecDir, 'specs');
 
   // Verify change exists
   try {
