@@ -283,3 +283,96 @@ describe('config profile command', () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe('config set dir', () => {
+  let tempProjectDir: string;
+  let originalEnv: NodeJS.ProcessEnv;
+  let originalCwd: string;
+
+  beforeEach(() => {
+    tempProjectDir = path.join(
+      os.tmpdir(),
+      `openspec-config-set-dir-test-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    );
+    fs.mkdirSync(tempProjectDir, { recursive: true });
+
+    originalEnv = { ...process.env };
+    originalCwd = process.cwd();
+
+    process.env.XDG_CONFIG_HOME = path.join(tempProjectDir, 'xdg-config');
+    process.chdir(tempProjectDir);
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+    process.chdir(originalCwd);
+    fs.rmSync(tempProjectDir, { recursive: true, force: true });
+    vi.resetModules();
+  });
+
+  it('writes dir to global config when --global flag is used', async () => {
+    const { registerConfigCommand } = await import('../../src/commands/config.js');
+    const { Command } = await import('commander');
+
+    const program = new Command();
+    program.exitOverride();
+    registerConfigCommand(program);
+
+    await program.parseAsync(['config', 'set', 'dir', '/absolute/path/to/external/openspec', '--global'], { from: 'user' });
+
+    const { getGlobalConfig } = await import('../../src/core/global-config.js');
+    const config = getGlobalConfig() as Record<string, unknown>;
+    expect(config.dir).toBe('/absolute/path/to/external/openspec');
+  });
+
+  it('writes dir to openspec/config.yaml when --project flag is used', async () => {
+    const openspecDir = path.join(tempProjectDir, 'openspec');
+    fs.mkdirSync(openspecDir, { recursive: true });
+    fs.writeFileSync(path.join(openspecDir, 'config.yaml'), 'schema: spec-driven\n');
+
+    const { registerConfigCommand } = await import('../../src/commands/config.js');
+    const { Command } = await import('commander');
+
+    const program = new Command();
+    program.exitOverride();
+    registerConfigCommand(program);
+
+    await program.parseAsync(['config', 'set', 'dir', '/absolute/path/to/external/openspec', '--project'], { from: 'user' });
+
+    const content = fs.readFileSync(path.join(openspecDir, 'config.yaml'), 'utf-8');
+    expect(content).toContain('dir: /absolute/path/to/external/openspec');
+  });
+
+  it('defaults to --project when openspec/config.yaml exists', async () => {
+    const openspecDir = path.join(tempProjectDir, 'openspec');
+    fs.mkdirSync(openspecDir, { recursive: true });
+    fs.writeFileSync(path.join(openspecDir, 'config.yaml'), 'schema: spec-driven\n');
+
+    const { registerConfigCommand } = await import('../../src/commands/config.js');
+    const { Command } = await import('commander');
+
+    const program = new Command();
+    program.exitOverride();
+    registerConfigCommand(program);
+
+    await program.parseAsync(['config', 'set', 'dir', '/absolute/path/to/external/openspec'], { from: 'user' });
+
+    const content = fs.readFileSync(path.join(openspecDir, 'config.yaml'), 'utf-8');
+    expect(content).toContain('dir:');
+  });
+
+  it('defaults to --global when no openspec/config.yaml exists', async () => {
+    const { registerConfigCommand } = await import('../../src/commands/config.js');
+    const { Command } = await import('commander');
+
+    const program = new Command();
+    program.exitOverride();
+    registerConfigCommand(program);
+
+    await program.parseAsync(['config', 'set', 'dir', '/absolute/path/to/external/openspec'], { from: 'user' });
+
+    const { getGlobalConfig } = await import('../../src/core/global-config.js');
+    const config = getGlobalConfig() as Record<string, unknown>;
+    expect(config.dir).toBe('/absolute/path/to/external/openspec');
+  });
+});

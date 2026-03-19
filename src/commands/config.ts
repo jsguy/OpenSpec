@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import { spawn, execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import {
   getGlobalConfigPath,
   getGlobalConfig,
@@ -293,7 +294,49 @@ export function registerConfigCommand(program: Command): void {
     .description('Set a value (auto-coerce types)')
     .option('--string', 'Force value to be stored as string')
     .option('--allow-unknown', 'Allow setting unknown keys')
-    .action((key: string, value: string, options: { string?: boolean; allowUnknown?: boolean }) => {
+    .option('--global', 'Write to global config')
+    .option('--project', 'Write to project openspec/config.yaml')
+    .action((key: string, value: string, options: { string?: boolean; allowUnknown?: boolean; global?: boolean; project?: boolean }) => {
+      // Handle 'dir' key specially — writes to project config.yaml or global config
+      if (key === 'dir') {
+        const configYamlPath = path.join(process.cwd(), 'openspec', 'config.yaml');
+        const useProject = options.project || (!options.global && fs.existsSync(configYamlPath));
+
+        if (useProject) {
+          // Read existing config.yaml, update dir field, write back
+          let existingContent = '';
+          if (fs.existsSync(configYamlPath)) {
+            existingContent = fs.readFileSync(configYamlPath, 'utf-8');
+          }
+
+          // Parse and update dir field
+          const parsed: Record<string, unknown> = parseYaml(existingContent) ?? {};
+          parsed.dir = value;
+
+          // Serialize preserving key order: schema, dir first, then rest
+          const ordered: Record<string, unknown> = {};
+          if (parsed.schema !== undefined) {
+            ordered.schema = parsed.schema;
+          }
+          ordered.dir = parsed.dir;
+          for (const [k, v] of Object.entries(parsed)) {
+            if (k !== 'schema' && k !== 'dir') {
+              ordered[k] = v;
+            }
+          }
+
+          fs.writeFileSync(configYamlPath, stringifyYaml(ordered));
+          console.log(`Set dir = "${value}" in openspec/config.yaml`);
+        } else {
+          // Update global config JSON
+          const globalConfig = getGlobalConfig() as Record<string, unknown>;
+          globalConfig.dir = value;
+          saveGlobalConfig(globalConfig as GlobalConfig);
+          console.log(`Set dir = "${value}" in global config`);
+        }
+        return;
+      }
+
       const allowUnknown = Boolean(options.allowUnknown);
       const keyValidation = validateConfigKeyPath(key);
       if (!keyValidation.valid && !allowUnknown) {
